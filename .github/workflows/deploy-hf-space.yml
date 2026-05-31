@@ -23,7 +23,7 @@ jobs:
         run: |
           python - <<'EOF'
           from huggingface_hub import HfApi
-          import os, shutil
+          import os, shutil, tempfile
 
           api = HfApi(token=os.environ["HF_TOKEN"])
 
@@ -35,19 +35,33 @@ jobs:
               private=False,
           )
 
-          # Build upload folder: hf_space/ contents + src/ + data/
-          import tempfile
-          with tempfile.TemporaryDirectory() as tmp:
-              # Copy hf_space/ contents (app.py, README.md, requirements.txt)
-              shutil.copytree("hf_space", tmp, dirs_exist_ok=True)
-              # Copy src/ and data/ so app.py can import tools and read runbooks
-              shutil.copytree("src", os.path.join(tmp, "src"), dirs_exist_ok=True)
-              shutil.copytree("data", os.path.join(tmp, "data"), dirs_exist_ok=True)
+          # Build a clean upload folder
+          tmp = tempfile.mkdtemp()
 
-              api.upload_folder(
-                  folder_path=tmp,
-                  repo_id="amarshiv86/p08-sre-agent",
-                  repo_type="space",
-              )
+          # 1. Copy hf_space/ contents to root of tmp
+          #    (app.py, README.md, requirements.txt go to root)
+          for item in os.listdir("hf_space"):
+              src = os.path.join("hf_space", item)
+              dst = os.path.join(tmp, item)
+              if os.path.isdir(src):
+                  shutil.copytree(src, dst)
+              else:
+                  shutil.copy2(src, dst)
+
+          # 2. Copy src/ and data/ alongside app.py
+          shutil.copytree("src", os.path.join(tmp, "src"))
+          shutil.copytree("data", os.path.join(tmp, "data"))
+
+          # Verify app.py is at root
+          assert os.path.exists(os.path.join(tmp, "app.py")), "app.py missing from upload root!"
+          print("Upload structure:", os.listdir(tmp))
+
+          api.upload_folder(
+              folder_path=tmp,
+              repo_id="amarshiv86/p08-sre-agent",
+              repo_type="space",
+          )
+
+          shutil.rmtree(tmp)
           print("HF Space deployed: amarshiv86/p08-sre-agent")
           EOF
