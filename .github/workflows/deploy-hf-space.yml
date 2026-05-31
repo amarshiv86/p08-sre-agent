@@ -1,0 +1,53 @@
+name: Deploy HF Space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hf_space/**"
+      - "src/**"
+      - "data/**"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install huggingface-hub
+        run: pip install huggingface-hub
+
+      - name: Push to HuggingFace Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'EOF'
+          from huggingface_hub import HfApi
+          import os, shutil
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+
+          api.create_repo(
+              repo_id="amarshiv86/p08-sre-agent",
+              repo_type="space",
+              space_sdk="gradio",
+              exist_ok=True,
+              private=False,
+          )
+
+          # Build upload folder: hf_space/ contents + src/ + data/
+          import tempfile
+          with tempfile.TemporaryDirectory() as tmp:
+              # Copy hf_space/ contents (app.py, README.md, requirements.txt)
+              shutil.copytree("hf_space", tmp, dirs_exist_ok=True)
+              # Copy src/ and data/ so app.py can import tools and read runbooks
+              shutil.copytree("src", os.path.join(tmp, "src"), dirs_exist_ok=True)
+              shutil.copytree("data", os.path.join(tmp, "data"), dirs_exist_ok=True)
+
+              api.upload_folder(
+                  folder_path=tmp,
+                  repo_id="amarshiv86/p08-sre-agent",
+                  repo_type="space",
+              )
+          print("HF Space deployed: amarshiv86/p08-sre-agent")
+          EOF
