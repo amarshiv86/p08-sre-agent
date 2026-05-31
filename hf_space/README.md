@@ -17,3 +17,4 @@ runbook lookup, alert queries, and health checks with human-in-the-loop approval
 Part of the [Staff SRE · AI Engineer Portfolio](https://github.com/amarshiv86).
 
 > Model runs locally inside this Space — no external API calls except approved health checks.
+
