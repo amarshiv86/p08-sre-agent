@@ -6,7 +6,7 @@ Human-in-the-loop: tools marked requires_approval=True need explicit user confir
 
 import json
 import re
-from typing import Any, Generator
+from typing import Any
 
 from .tools import TOOLS, ToolResult
 
